@@ -81,11 +81,6 @@ body{color:#101610;background:#ffffff}
 .contact-form input::placeholder,.contact-form textarea::placeholder,
 .admin-form input::placeholder,.admin-form textarea::placeholder,
 .admin-login input::placeholder{color:#4a5549;opacity:1}
-.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:9px 11px;font-size:11px;font-weight:700;white-space:nowrap}
-.theme-toggle:hover{border-color:#8ebc4d;background:#eef4e8}
-.nav-links .theme-toggle{margin-left:2px}
-@media(max-width:700px){.nav-links .theme-toggle{width:100%;margin:10px 0 0;justify-content:center;padding:13px}}
-
 /* Dark theme: applies consistently to public portfolio pages and admin surfaces */
 :root[data-theme="dark"]{color-scheme:dark;--ink:#edf2e9;--muted:#c2cbbf;--paper:#151b16;--line:#303a30;background:#111712;color:#edf2e9}
 :root[data-theme="dark"] body{background:#111712;color:#edf2e9}
@@ -155,4 +150,3 @@ body{color:#101610;background:#ffffff}
 :root[data-theme="dark"] .cv-remove-button:hover{background:#4a2a25}
 :root[data-theme="dark"] .cancel-edit{color:#c5d8b8}
 :root[data-theme="dark"] .nav-links{background:transparent}
-@media(max-width:700px){:root[data-theme="dark"] .nav-links{background:#151b16;border-color:#303a30}}
