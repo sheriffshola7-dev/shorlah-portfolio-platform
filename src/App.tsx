@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, Route, Routes, useParams } from 'react-router-dom'
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, ExternalLink, FileText, Instagram, Linkedin, Mail, Menu, Moon, Plus, Search, Send, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
+import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, ExternalLink, FileText, Instagram, Linkedin, Mail, Menu, Plus, Search, Send, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { isSupabaseConfigured, MEDIA_BUCKET, mediaUrl, profileImageUrl, supabase } from './lib/supabase'
 
 type Profile = Record<string, any>
@@ -35,21 +35,9 @@ function Brand() {
   return <Link to="/" className="brand" aria-label="Shorlah Cloud home"><img src="/shorlah-logo.svg" alt="Shorlah Cloud" /></Link>
 }
 
-function ThemeToggle() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    if (typeof window === 'undefined') return 'light'
-    return window.localStorage.getItem('shorlah-theme') === 'dark' ? 'dark' : 'light'
-  })
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-    window.localStorage.setItem('shorlah-theme', theme)
-  }, [theme])
-  return <button type="button" className="theme-toggle" onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}<span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span></button>
-}
-
 function Header({ profile }: { profile: Profile | null }) {
   const [open, setOpen] = useState(false)
-  return <header className="site-header"><div className="nav-wrap"><Brand /><button className="mobile-menu" onClick={() => setOpen(!open)} aria-label="Toggle menu">{open ? <X /> : <Menu />}</button><nav className={open ? 'nav-links nav-open' : 'nav-links'}><Link to="/" onClick={() => setOpen(false)}>Work</Link><Link to="/profile" onClick={() => setOpen(false)}>About</Link><Link to="/contact" onClick={() => setOpen(false)}>Contact</Link><Link className="nav-cta" to="/contact" onClick={() => setOpen(false)}>Start a project <ArrowUpRight size={15}/></Link><ThemeToggle /></nav></div></header>
+  return <header className="site-header"><div className="nav-wrap"><Brand /><button className="mobile-menu" onClick={() => setOpen(!open)} aria-label="Toggle menu">{open ? <X /> : <Menu />}</button><nav className={open ? 'nav-links nav-open' : 'nav-links'}><Link to="/" onClick={() => setOpen(false)}>Work</Link><Link to="/profile" onClick={() => setOpen(false)}>About</Link><Link to="/contact" onClick={() => setOpen(false)}>Contact</Link><Link className="nav-cta" to="/contact" onClick={() => setOpen(false)}>Start a project <ArrowUpRight size={15}/></Link></nav></div></header>
 }
 
 function Footer({ profile }: { profile: Profile | null }) {
