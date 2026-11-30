@@ -12,7 +12,10 @@ export const supabase = isSupabaseConfigured
 
 export const MEDIA_BUCKET = 'portfolio-media'
 export const mediaUrl = (path?: string | null) => {
-  if (!path || !supabase) return ''
+  if (!path) return ''
+  // Allow externally hosted portfolio media as well as files in our Supabase bucket.
+  if (/^https?:\/\//i.test(path)) return path
+  if (!supabase) return ''
   return supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl
 }
 
