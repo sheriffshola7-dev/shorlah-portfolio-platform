@@ -287,16 +287,35 @@ function AdminPage() {
       }
     }
     const mediaFiles = [cover, ...galleryFiles].filter(Boolean) as File[]
+    const mediaErrors: string[] = []
+    const newMediaIds: string[] = []
     for (let i = 0; i < mediaFiles.length; i++) {
       const file = mediaFiles[i]
       const path = session.user.id + '/' + data.id + '/' + Date.now() + '-' + i + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
       const uploaded = await db.storage.from(MEDIA_BUCKET).upload(path, file, { upsert: false })
-      if (!uploaded.error) {
-        const saved = await db.from('project_media').insert({ owner_id: session.user.id, project_id: data.id, storage_path: path, media_type: 'image', alt_text: projectForm.title, is_cover: i === 0 && Boolean(cover), sort_order: i })
-        if (saved.error) setNotice(saved.error.message)
-      } else setNotice(uploaded.error.message)
+      if (uploaded.error) {
+        mediaErrors.push(file.name + ': ' + uploaded.error.message)
+        continue
+      }
+      const saved = await db.from('project_media').insert({ owner_id: session.user.id, project_id: data.id, storage_path: path, media_type: 'image', alt_text: projectForm.title, is_cover: i === 0 && Boolean(cover), sort_order: i }).select('id').single()
+      if (saved.error || !saved.data) {
+        mediaErrors.push(file.name + ': ' + (saved.error?.message || 'Image record could not be saved.'))
+        await db.storage.from(MEDIA_BUCKET).remove([path])
+      } else {
+        newMediaIds.push(saved.data.id)
+      }
     }
-    setNotice(categoryError ? `Project saved, but its category could not be linked: ${categoryError}` : (editingId ? 'Project updated.' : 'Project created.'))
+    let mediaNotice = ''
+    if (mediaFiles.length === 0 && editingId) {
+      mediaNotice = ' No new images were selected, so the existing gallery was left unchanged.'
+    } else if (mediaErrors.length) {
+      mediaNotice = ' Image upload issue: ' + mediaErrors.join(' | ')
+    } else if (mediaFiles.length) {
+      mediaNotice = ' ' + newMediaIds.length + ' image(s) uploaded successfully.'
+    }
+    setNotice(categoryError
+      ? `Project saved, but its category could not be linked: ${categoryError}.${mediaNotice}`
+      : (editingId ? 'Project updated.' : 'Project created.') + mediaNotice)
     setProjectForm({ title: '', slug: '', summary: '', description: '', objective: '', strategy: '', category_id: '', client_name: '', client_visibility: true, deliverables: '', results: '', tags: '', featured: false, is_published: false })
     setCover(null)
     setGalleryFiles([])
