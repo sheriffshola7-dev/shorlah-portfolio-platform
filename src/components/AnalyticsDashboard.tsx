@@ -100,14 +100,14 @@ export default function AnalyticsDashboard() {
   const chart = useMemo(() => {
     const now = new Date()
     const buckets: { key: string; label: string; count: number }[] = []
-    const count = range === '7' ? 7 : range === '30' ? 14 : 12
+    const count = range === '7' ? 7 : range === '30' ? 30 : 12
     const weekly = range === '90'
     const monthly = range === 'all'
     for (let i = count - 1; i >= 0; i--) {
       const date = new Date(now)
       if (monthly) date.setMonth(date.getMonth() - i, 1)
       else if (weekly) date.setDate(date.getDate() - (i * 7) - date.getDay() + 1)
-      else date.setDate(date.getDate() - (i * (range === '30' ? 2 : 1)))
+      else date.setDate(date.getDate() - i)
       const key = monthly ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : dateKey(date)
       buckets.push({ key, label: monthly ? date.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }) : weekly ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), count: 0 })
     }
