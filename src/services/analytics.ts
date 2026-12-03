@@ -18,8 +18,12 @@ function makeId() {
   })
 }
 
-function storageId(storage: Storage, key: string) {
+let fallbackVisitorId = ''
+let fallbackSessionId = ''
+
+function storageId(kind: 'local' | 'session', key: string) {
   try {
+    const storage = kind === 'local' ? window.localStorage : window.sessionStorage
     let value = storage.getItem(key)
     if (!value) {
       value = makeId()
@@ -27,7 +31,12 @@ function storageId(storage: Storage, key: string) {
     }
     return value
   } catch {
-    return makeId()
+    if (kind === 'local') {
+      if (!fallbackVisitorId) fallbackVisitorId = makeId()
+      return fallbackVisitorId
+    }
+    if (!fallbackSessionId) fallbackSessionId = makeId()
+    return fallbackSessionId
   }
 }
 
@@ -86,8 +95,8 @@ export async function trackPortfolioEvent(eventType: AnalyticsEvent, details: Ev
   const attribution = getAttribution()
   const payload = {
     event_type: eventType,
-    visitor_id: storageId(localStorage, VISITOR_KEY),
-    session_id: storageId(sessionStorage, SESSION_KEY),
+    visitor_id: storageId('local', VISITOR_KEY),
+    session_id: storageId('session', SESSION_KEY),
     path: window.location.pathname.slice(0, 500) || '/',
     page_title: document.title.slice(0, 200),
     project_slug: details.project_slug || null,
