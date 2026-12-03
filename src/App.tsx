@@ -1,11 +1,48 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, Route, Routes, useParams } from 'react-router-dom'
+import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, ExternalLink, FileText, Instagram, Linkedin, Mail, Menu, Plus, Search, Send, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { isSupabaseConfigured, MEDIA_BUCKET, mediaUrl, profileImageUrl, supabase } from './lib/supabase'
+import AnalyticsDashboard from './components/AnalyticsDashboard'
+import { trackPortfolioEvent } from './services/analytics'
 
 type Profile = Record<string, any>
 type Project = Record<string, any>
 type Category = Record<string, any>
+
+
+function AnalyticsTracker() {
+  const location = useLocation()
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/admin')) return
+    void trackPortfolioEvent('page_view')
+    const projectMatch = location.pathname.match(/^\/project\/([^/]+)/)
+    if (projectMatch) {
+      let slug = projectMatch[1]
+      try { slug = decodeURIComponent(slug) } catch { /* keep the path segment */ }
+      void trackPortfolioEvent('project_view', { project_slug: slug })
+    }
+  }, [location.pathname])
+
+  useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const anchor = target.closest('a')
+      if (!anchor) return
+      const href = anchor.getAttribute('href') || ''
+      if (/^(mailto:|tel:)/i.test(href) || /wa\.me|api\.whatsapp\.com/i.test(href)) {
+        void trackPortfolioEvent('contact_click')
+      } else if (href === '/contact' || href.startsWith('/contact?') || href.startsWith('/contact#')) {
+        void trackPortfolioEvent('cta_click')
+      }
+    }
+    document.addEventListener('click', handleClick)
+    return () => document.removeEventListener('click', handleClick)
+  }, [])
+
+  return null
+}
 
 function usePortfolio() {
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -107,7 +144,7 @@ function ContactPage() {
     setState('sending')
     const { error } = await supabase.from('enquiries').insert({ ...form, owner_id: profile?.owner_id || null })
     setState(error ? 'error' : 'sent')
-    if (!error) setForm({ full_name: '', email: '', service_interest: '', subject: '', message: '' })
+    if (!error) { void trackPortfolioEvent('enquiry_submit'); setForm({ full_name: '', email: '', service_interest: '', subject: '', message: '' }) }
   }
   return <><Header profile={profile}/><main className="container contact-page"><div className="contact-intro"><span className="eyebrow">LET'S TALK</span><h1>Have a good<br/><em>one in mind?</em></h1><p>Tell us what you're working on, where you're stuck, or what you'd like to build. We'll take it from there.</p><a className="text-link" href={profile?.contact_email ? 'mailto:' + profile.contact_email : 'mailto:hello@shorlahcloud.com'}><Mail size={16}/>{profile?.contact_email || 'Send an email'}</a></div><form className="contact-form" onSubmit={submit}><div className="form-row"><label>Your name<input required value={form.full_name} onChange={e => setForm({...form, full_name:e.target.value})} placeholder="How should we address you?"/></label><label>Email address<input required type="email" value={form.email} onChange={e => setForm({...form, email:e.target.value})} placeholder="you@example.com"/></label></div><label>What do you need help with?<input value={form.service_interest} onChange={e => setForm({...form, service_interest:e.target.value})} placeholder="e.g. Reputation management, web development"/></label><label>Subject<input value={form.subject} onChange={e => setForm({...form, subject:e.target.value})} placeholder="A short title for your enquiry"/></label><label>Tell us a little more<textarea required rows={5} value={form.message} onChange={e => setForm({...form, message:e.target.value})} placeholder="What are you hoping to achieve?"/></label><button className="button button-dark" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Send enquiry'} <Send size={16}/></button>{state === 'sent' && <p className="success-note"><Check size={16}/> Your enquiry has been sent. Thank you.</p>}{state === 'error' && <p className="error-note">We couldn't send that just now. Please check your connection and try again.</p>}</form></main><Footer profile={profile}/></>
 }
@@ -117,7 +154,7 @@ function AdminPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [authError, setAuthError] = useState('')
-  const [tab, setTab] = useState('projects')
+  const [tab, setTab] = useState('analytics')
   const [profile, setProfile] = useState<Profile>({})
   const [profileExists, setProfileExists] = useState(false)
   const [projects, setProjects] = useState<Project[]>([])
@@ -354,7 +391,8 @@ function AdminPage() {
   if (!isSupabaseConfigured || !db) return <main className="admin-shell"><div className="admin-login"><Brand/><h1>Connect your portfolio</h1><p>Add your Supabase URL and publishable key to the environment variables before opening the admin workspace.</p><Link to="/" className="text-link"><ArrowLeft size={16}/> Back to site</Link></div></main>
   if (!session) return <main className="admin-shell"><form className="admin-login" onSubmit={authenticate}><Brand/><span className="eyebrow">PRIVATE WORKSPACE</span><h1>Welcome back.</h1><p>Sign in to manage your Shorlah Cloud portfolio.</p><label>Email address<input type="email" required value={email} onChange={e => setEmail(e.target.value)}/></label><label>Password<input type="password" required value={password} onChange={e => setPassword(e.target.value)}/></label><button className="button button-dark full">Sign in <ArrowRight size={16}/></button>{authError && <p className="error-note">{authError}</p>}<Link to="/" className="back-link"><ArrowLeft size={15}/> Return to portfolio</Link></form></main>
 
-  return <div className="admin-shell"><aside className="admin-sidebar"><Brand/><span className="eyebrow">WORKSPACE</span>{[['projects','Projects'],['categories','Categories'],['profile','Profile'],['enquiries','Enquiries']].map(([id, label]) => <button key={id} className={tab === id ? 'admin-nav active' : 'admin-nav'} onClick={() => { setTab(id); setNotice('') }}>{label}{id === 'enquiries' && enquiries.filter(e => e.status === 'new').length > 0 && <i>{enquiries.filter(e => e.status === 'new').length}</i>}</button>)}<div className="admin-sidebar-bottom"><Link to="/" target="_blank">View public site <ExternalLink size={14}/></Link><button onClick={() => db.auth.signOut()}>Sign out</button></div></aside><main className="admin-main"><div className="admin-top"><div><span className="eyebrow">SHORLAH CLOUD / ADMIN</span><h1>{tab[0].toUpperCase() + tab.slice(1)}</h1></div><span className="admin-user">{session.user.email}</span></div>{notice && <p className="admin-notice">{notice}</p>}
+  return <div className="admin-shell"><aside className="admin-sidebar"><Brand/><span className="eyebrow">WORKSPACE</span>{[['analytics','Analytics'],['projects','Projects'],['categories','Categories'],['profile','Profile'],['enquiries','Enquiries']].map(([id, label]) => <button key={id} className={tab === id ? 'admin-nav active' : 'admin-nav'} onClick={() => { setTab(id); setNotice('') }}>{label}{id === 'enquiries' && enquiries.filter(e => e.status === 'new').length > 0 && <i>{enquiries.filter(e => e.status === 'new').length}</i>}</button>)}<div className="admin-sidebar-bottom"><Link to="/" target="_blank">View public site <ExternalLink size={14}/></Link><button onClick={() => db.auth.signOut()}>Sign out</button></div></aside><main className="admin-main"><div className="admin-top"><div><span className="eyebrow">SHORLAH CLOUD / ADMIN</span><h1>{tab[0].toUpperCase() + tab.slice(1)}</h1></div><span className="admin-user">{session.user.email}</span></div>{notice && <p className="admin-notice">{notice}</p>}
+    {tab === 'analytics' && <AnalyticsDashboard/>}
     {tab === 'projects' && <div className="admin-content"><section className="admin-panel"><h2>Add a project</h2><form className="admin-form" onSubmit={addProject}><label>Project title<input required value={projectForm.title} onChange={e => setProjectForm({...projectForm, title:e.target.value})} placeholder="Project name"/></label><label>URL slug (optional)<input value={projectForm.slug} onChange={e => setProjectForm({...projectForm, slug:e.target.value})} placeholder="project-name"/></label><label>Short summary<input required value={projectForm.summary} onChange={e => setProjectForm({...projectForm, summary:e.target.value})} placeholder="A concise project introduction"/></label><label>Overview<textarea rows={4} value={projectForm.description} onChange={e => setProjectForm({...projectForm, description:e.target.value})}/></label><div className="form-row"><label>Challenge / objective<textarea rows={3} value={projectForm.objective} onChange={e => setProjectForm({...projectForm, objective:e.target.value})}/></label><label>Strategy / approach<textarea rows={3} value={projectForm.strategy} onChange={e => setProjectForm({...projectForm, strategy:e.target.value})}/></label></div><label>Client / brand name (optional)<input value={projectForm.client_name} onChange={e => setProjectForm({...projectForm, client_name:e.target.value})} placeholder="Client name"/></label><label>Work delivered (one item per line)<textarea rows={3} value={projectForm.deliverables} onChange={e => setProjectForm({...projectForm, deliverables:e.target.value})} placeholder="Website redesign\\nReputation monitoring"/></label><label>Results / outcomes (one item per line; use verified facts only)<textarea rows={3} value={projectForm.results} onChange={e => setProjectForm({...projectForm, results:e.target.value})} placeholder="Add only outcomes you can substantiate"/></label><label>Tags (comma separated)<input value={projectForm.tags} onChange={e => setProjectForm({...projectForm, tags:e.target.value})} placeholder="Strategy, SEO, Automation"/></label><label>Category<select value={projectForm.category_id} onChange={e => setProjectForm({...projectForm, category_id:e.target.value})}><option value="">Choose a category</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Cover image<input type="file" accept="image/*" onChange={e => setCover(e.target.files?.[0] || null)}/></label><label>Additional gallery images and videos (MP4 video, up to 50 MB)<input type="file" accept="image/*,video/mp4" multiple onChange={e => setGalleryFiles(Array.from(e.target.files || []))}/><small className="asset-hint">Add images and/or MP4 videos. Your cover image must still be selected separately.</small></label><div className="check-row"><label><input type="checkbox" checked={projectForm.client_visibility} onChange={e => setProjectForm({...projectForm, client_visibility:e.target.checked})}/> Show client name publicly</label><label><input type="checkbox" checked={projectForm.featured} onChange={e => setProjectForm({...projectForm, featured:e.target.checked})}/> Feature this project</label><label><input type="checkbox" checked={projectForm.is_published} onChange={e => setProjectForm({...projectForm, is_published:e.target.checked})}/> Publish immediately</label></div><div className="form-actions"><button className="button button-dark" disabled={busy}>{busy ? 'Saving…' : editingId ? 'Save project changes' : 'Create project'} <Plus size={16}/></button>{editingId && <button type="button" className="cancel-edit" onClick={() => { setEditingId(null); setProjectForm({ title: '', slug: '', summary: '', description: '', objective: '', strategy: '', category_id: '', client_name: '', client_visibility: true, deliverables: '', results: '', tags: '', featured: false, is_published: false }); setCover(null); setGalleryFiles([]) }}>Cancel edit</button>}</div></form></section><section className="admin-panel"><div className="panel-heading"><h2>Your projects</h2><span>{projects.length} total</span></div>{projects.length ? projects.map(p => <div className="admin-list-item" key={p.id}><div><strong>{p.title}</strong><small>{p.slug} · {p.is_published ? 'Published' : 'Draft'}</small></div><div className="item-actions"><button onClick={() => startEdit(p)}>Edit</button><button onClick={() => togglePublish(p)}>{p.is_published ? 'Unpublish' : 'Publish'}</button><button className="danger" onClick={() => deleteProject(p.id)}>Delete</button></div></div>) : <p className="muted">No projects yet. Add your first case study above.</p>}</section></div>}
     {tab === 'categories' && <section className="admin-panel narrow-panel"><h2>Project categories</h2><form className="inline-form" onSubmit={addCategory}><input required value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="New category name"/><button className="button button-dark"><Plus size={16}/> Add</button></form>{categories.map(c => <div className="admin-list-item" key={c.id}><strong>{c.name}</strong><small>{c.slug}</small></div>)}</section>}
     {tab === 'profile' && <section className="admin-panel narrow-panel"><h2>{profileExists ? 'Public profile' : 'Create your public profile'}</h2>{!profileExists && <p className="muted">This is your first-time setup. Add the details visitors should see on your portfolio. Your profile stays private until you enable “Publish profile” below.</p>}<form className="admin-form" onSubmit={saveProfile}><label>Display name<input value={profile.display_name || ''} onChange={e => setProfile({...profile, display_name:e.target.value})}/></label><label>Professional headline<input value={profile.headline || ''} onChange={e => setProfile({...profile, headline:e.target.value})}/></label><label>Biography<textarea rows={6} value={profile.bio || ''} onChange={e => setProfile({...profile, bio:e.target.value})}/></label><label>Contact email<input type="email" value={profile.contact_email || ''} onChange={e => setProfile({...profile, contact_email:e.target.value})}/></label><label>Location<input value={profile.location || ''} onChange={e => setProfile({...profile, location:e.target.value})}/></label><label>Profile picture<input type="file" accept="image/*" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadProfileAsset(file, 'profile_image_path') }}/></label>{profile.profile_image_path && <small className="asset-hint">Profile image uploaded and ready to save.</small>}<label>CV / portfolio document (PDF)<input type="file" accept="application/pdf" onChange={e => { const file = e.target.files?.[0]; if (file) void uploadProfileAsset(file, 'cv_path') }}/></label>{profile.cv_path && <div className="cv-upload-status"><small className="asset-hint">A CV is currently uploaded.</small><button type="button" className="cv-remove-button" onClick={() => void removeProfileCv()}>Remove uploaded CV</button></div>}<label>Skills (comma separated)<input value={(profile.skills || []).join(', ')} onChange={e => setProfile({...profile, skills:e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean)})}/></label><label>LinkedIn URL<input value={profile.social_links?.linkedin || ''} onChange={e => setProfile({...profile, social_links:{...(profile.social_links || {}), linkedin:e.target.value}})}/></label><label>Instagram URL<input value={profile.social_links?.instagram || ''} onChange={e => setProfile({...profile, social_links:{...(profile.social_links || {}), instagram:e.target.value}})}/></label><label>Website URL<input value={profile.social_links?.website || ''} onChange={e => setProfile({...profile, social_links:{...(profile.social_links || {}), website:e.target.value}})}/></label><label><span><input type="checkbox" checked={Boolean(profile.is_published)} onChange={e => setProfile({...profile, is_published:e.target.checked})}/> Publish profile</span></label><button className="button button-dark" disabled={busy}>{busy ? 'Saving…' : profileExists ? 'Save profile' : 'Create profile'} <Check size={16}/></button></form></section>}
@@ -363,5 +401,5 @@ function AdminPage() {
 }
 
 export default function App() {
-  return <Routes><Route path="/" element={<Home/>}/><Route path="/project/:slug" element={<ProjectDetail/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/contact" element={<ContactPage/>}/><Route path="/admin" element={<AdminPage/>}/><Route path="*" element={<Home/>}/></Routes>
+  return <><AnalyticsTracker/><Routes><Route path="/" element={<Home/>}/><Route path="/project/:slug" element={<ProjectDetail/>}/><Route path="/profile" element={<ProfilePage/>}/><Route path="/contact" element={<ContactPage/>}/><Route path="/admin" element={<AdminPage/>}/><Route path="*" element={<Home/>}/></Routes></>
 }
